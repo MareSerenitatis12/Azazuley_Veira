@@ -27,7 +27,6 @@ from azazuley_veira.config.font_runtime import (
     installed_font_families,
 )
 from azazuley_veira.engines import emanation, grimchain, sydonic
-from tardisha_grimchain.domus import SYNODIC_CENTER_GLYPHS
 from azazuley_veira import grimchain_journal
 from azazuley_veira.grimchain_journal import GrimchainHistorySession, append_grimchain, read_grim_import
 from azazuley_veira.ui.help_viewer import HelpViewer
@@ -525,12 +524,11 @@ class MainWindow(QMainWindow):
             chain = self.grimchain_input.toPlainText()
         if not chain:
             return
-        user_input = chain
-        chain = "".join(ch for ch in user_input if ch in SYNODIC_CENTER_GLYPHS)
         self.statusBar().clearMessage()
-        if not chain:
-            message = "The GrimChain was malformed, check you GrimSpelling and Grim again"
-            self.terminal.show_error(message)
+        try:
+            grimchain.validate(chain)
+        except ValueError as exc:
+            self.terminal.show_error(str(exc))
             return
 
         self._render_selected(chain, chain, cadence_translation=False)
@@ -620,6 +618,8 @@ class MainWindow(QMainWindow):
         )
         self.terminal.set_glossolalia(transaction.glossolalia_body)
         self.terminal.set_ailalossolg(transaction.ailalossolg_body)
+        self.terminal.set_aksharam(transaction.aksharam_body)
+        self.terminal.set_aksh_tongue(transaction.aksharam_phonetic_body)
         self.terminal.set_leysyff_presentation(transaction.leysyff)
         self.terminal.set_ffysyel(transaction.ffysyel)
         self.terminal.set_definition_presentation(transaction.definition)

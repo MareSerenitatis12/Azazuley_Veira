@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from .models import GlyphToken
+from tardisha_grimchain.living_alphabet import DAEMONIC_TONGUE
 from .aksh_reader import read_enochian_inventory
 
 class GlyphLexError(ValueError):
@@ -23,7 +24,8 @@ class ExactGlyphLexer:
         self.lexical_glyphs = frozenset(lexical)
         self.grammar_glyphs = frozenset(grammar)
         self.non_runtime_enoch_glyphs = frozenset(non_runtime_enochs)
-        self.known = self.lexical_glyphs | self.grammar_glyphs | {"⛎", "᳀"}
+        self.written_glyphs = frozenset(character for glyph in DAEMONIC_TONGUE for character in glyph) | {"𑁦", "࿂", "⟠"}
+        self.known = self.lexical_glyphs | self.grammar_glyphs | self.written_glyphs | {"⛎", "᳀"}
 
     def classify(self, value: str) -> str:
         if value in self.grammar_glyphs:
@@ -32,6 +34,8 @@ class ExactGlyphLexer:
             return "lexical"
         if value in {"⛎", "᳀"}:
             return value
+        if value in self.written_glyphs:
+            return "written"
         raise KeyError(value)
 
     def lex(self, source: str) -> tuple[GlyphToken, ...]:

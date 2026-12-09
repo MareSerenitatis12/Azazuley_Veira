@@ -36,6 +36,8 @@ class LexicalUtteranceTrace:
     source_authority: str
     authored_office: str
     grammatical_bearing: str | None
+    source_glyph: str | None = None
+    source_positions: tuple[int, ...] = ()
 
 @dataclass(frozen=True, slots=True)
 class TokenTrace:
@@ -239,9 +241,12 @@ def validate_tail_trace(trace: DomusTrace) -> None:
         for token in trace.token_traces
     ))
     validate_tail_resolution(frame, trace.tail_resolution)
-    speaking = {token.source_position for token in trace.token_traces if token.utterances}
+    speaking = {
+        token.source_position for token in trace.token_traces
+        if token.utterances and token.token_class == "lexical"
+    }
     if len(trace.final_body_order) != len(speaking) or set(trace.final_body_order) != speaking:
-        raise TraceError("Tail-dependent final order lost a speaking body")
+        raise TraceError("Tail-dependent final order lost a causal lexical body")
     rendered = tuple(token.source_position for token in trace.rendering_input.tokens if token.source_position in speaking)
     if rendered != trace.final_body_order:
         raise TraceError("renderer order differs from completed Tail-dependent grammar")
@@ -282,10 +287,31 @@ def _resolution_fields(resolution: object | None) -> dict[str, object]:
 class DomusTraceBuilder:
     def __init__(self, resolver: LexicalResolver, understandings: str | Path) -> None:
         self.versions = authority_versions(resolver, understandings)
+        self.resolver = resolver
 
-    def build(self, frame: DomusFrame, zero_and_one: ZeroAndOneTrace, local: LocalGrammarTrace) -> DomusTrace:
+    def build(
+        self, frame: DomusFrame, zero_and_one: ZeroAndOneTrace, local: LocalGrammarTrace,
+        *, prosody_positions: tuple[int, ...] | None = None,
+    ) -> DomusTrace:
         if frame.to_source() != frame.source:
             raise TraceError("parsed frame does not round-trip to source")
+
+        original = frame.prosody_source if frame.prosody_source is not None else frame.source
+        coordinates = tuple(range(len(original))) if prosody_positions is None else prosody_positions
+        if len(coordinates) != len(frame.tokens) or tuple(sorted(coordinates)) != tuple(range(len(original))):
+            raise TraceError("Ailalubar source positions do not preserve exact Prosody identity")
+        # The complete Regia is one authored identity spanning three real source glyphs.
+        regia_anchors: dict[int, tuple[object, tuple[int, ...]]] = {}
+        visual_for_source = {source_position: position for position, source_position in enumerate(coordinates)}
+        for original_position in range(len(original) - 2):
+            if not original.startswith("☽☉☾", original_position):
+                continue
+            member_positions = tuple(
+                visual_for_source[position] for position in range(original_position, original_position + 3)
+            )
+            regia_anchors[max(member_positions)] = (
+                self.resolver.resolve_cadence("☽☉☾"), member_positions,
+            )
 
         zero_and_one_by_position = {event.position: event for event in zero_and_one.events}
         body_by_position = {body.position: body for body in local.bodies}
@@ -319,6 +345,8 @@ class DomusTraceBuilder:
             utterance_resolutions = ()
             if body is not None and body.lexical_resolution is not None:
                 utterance_resolutions = (body.lexical_resolution, *body.office_resolutions)
+            elif event.lexical_resolution is not None:
+                utterance_resolutions = (event.lexical_resolution,)
             utterances: list[LexicalUtteranceTrace] = []
             for index, resolution in enumerate(utterance_resolutions):
                 utterance_fields = _resolution_fields(resolution)
@@ -332,16 +360,25 @@ class DomusTraceBuilder:
                     traversal_path=tuple(utterance_fields["traversal_path"]),
                     source_authority=str(utterance_fields["source_authority"]),
                     authored_office=str(utterance_fields["authored_office"]),
-                    grammatical_bearing=(None if utterance_fields["source_authority"] == "Axiomyr…Shadow…Locus.aksh" or utterance_fields["authored_office"] == "seed_identity" else str(utterance_fields["authored_office"])),
+                    grammatical_bearing=(None if utterance_fields["source_authority"] in {"Axiomyr…Shadow…Locus.aksh", "the_4_cadences.aksh"} or utterance_fields["authored_office"] == "seed_identity" else str(utterance_fields["authored_office"])),
+                ))
+            regia_record = regia_anchors.get(token.position)
+            if regia_record is not None:
+                regia_resolution, member_positions = regia_record
+                regia_fields = _resolution_fields(regia_resolution)
+                utterances.append(LexicalUtteranceTrace(
+                    resolved_state_body=str(regia_fields["resolved_state_body"]),
+                    traversal_path=tuple(regia_fields["traversal_path"]),
+                    source_authority=str(regia_fields["source_authority"]),
+                    authored_office=str(regia_fields["authored_office"]),
+                    grammatical_bearing=None,
+                    source_glyph="☽☉☾",
+                    source_positions=member_positions,
                 ))
             if fields["semantic_lexicon_version"] is not None:
                 semantic_lexicon_versions.add(str(fields["semantic_lexicon_version"]))
             bearing = body.recognition if body is not None else None
-            realization_presence = (
-                event.event == "lexical-resolution"
-                or token.value == "⛎"
-                or (token.value == "᳀" and effective_resolution is not None)
-            )
+            realization_presence = bool(utterances) or token.value == "⛎"
             token_traces.append(TokenTrace(
                 source_position=token.position,
                 exact_glyph=token.value,
@@ -485,7 +522,7 @@ class DomusTraceBuilder:
             aeternum_bearing_traces=aeternum_bearing_traces,
             utterance_state=(
                 "lawful-unuttered-enochian"
-                if not rendering_tokens and frame.tokens and all(token.kind == "grammar" for token in frame.tokens)
+                if not rendering_tokens and frame.tokens and all(token.kind in {"grammar", "written", "᳀"} for token in frame.tokens)
                 else "uttered"
             ),
             tail_resolution=local.tail_resolution,
@@ -522,8 +559,8 @@ class DomusTraceBuilder:
         if trace.utterance_state == "lawful-unuttered-enochian":
             if trace.rendering_input.tokens:
                 raise TraceError("lawful-unuttered Enochian center unexpectedly produced rendering cargo")
-            if any(token.token_class != "grammar" for token in trace.token_traces):
-                raise TraceError("lawful-unuttered Enochian state requires an all-Enoch finite center")
+            if any(token.token_class not in {"grammar", "written", "᳀"} for token in trace.token_traces):
+                raise TraceError("lawful-unuttered state requires a non-speaking finite center")
         for state in trace.transmutation_traces:
             if not state.operator_positions or len(state.vessel_positions) != len(state.operator_positions) + 1:
                 raise TraceError("ཪ transmutation corridor has unlawful Key/vessel extent")
@@ -558,7 +595,8 @@ def _trace_from_dict(data: dict[str, object]) -> DomusTrace:
            "traversal_path": tuple(item["traversal_path"]),
            "local_operator_attachments": tuple(item["local_operator_attachments"]),
            "utterances": tuple(LexicalUtteranceTrace(
-               **{**utterance, "traversal_path": tuple(utterance["traversal_path"])}
+               **{**utterance, "traversal_path": tuple(utterance["traversal_path"]),
+                  "source_positions": tuple(utterance.get("source_positions", ()))}
            ) for utterance in item["utterances"])}
     ) for item in data["token_traces"])
     loops = tuple(OuroboricTrace(
@@ -611,7 +649,8 @@ def _trace_from_dict(data: dict[str, object]) -> DomusTrace:
             **{**item,
                "attachments": tuple(item["attachments"]),
                "utterances": tuple(LexicalUtteranceTrace(
-                   **{**utterance, "traversal_path": tuple(utterance["traversal_path"])}
+                   **{**utterance, "traversal_path": tuple(utterance["traversal_path"]),
+                  "source_positions": tuple(utterance.get("source_positions", ()))}
                ) for utterance in item["utterances"])}
         ) for item in ri["tokens"]),
         ouroboric_indexes=tuple(ri["ouroboric_indexes"]),

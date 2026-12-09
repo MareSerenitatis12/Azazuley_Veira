@@ -68,7 +68,8 @@ class ZeroAndOneMachine:
                 continue
             if glyph == AXIOMYR_GLYPH:
                 if not axiomyr_ostensive:
-                    raise ZeroAndOneError("Axiomyr is only valid in the canonical depth-one body ☽᳀☾")
+                    events.append(ZeroAndOneEvent(token.position, glyph, token.kind, "written-presence", False))
+                    continue
                 if special_resolver is None:
                     raise ZeroAndOneError("Axiomyr Ostensive authority is unavailable")
                 resolution = special_resolver(glyph)
@@ -77,6 +78,9 @@ class ZeroAndOneMachine:
             if glyph in self.ordinary_lexical_glyphs:
                 resolution = self.resolver(glyph)
                 events.append(ZeroAndOneEvent(token.position, glyph, token.kind, "lexical-resolution", True, resolution))
+                continue
+            if token.kind == "written":
+                events.append(ZeroAndOneEvent(token.position, glyph, token.kind, "written-presence", False))
                 continue
             raise ZeroAndOneError(
                 f"grammar glyph {glyph!r} at position {token.position} requires SequentialDomusExecutor"

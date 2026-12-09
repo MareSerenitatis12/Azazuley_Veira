@@ -59,8 +59,8 @@ def _font_identity(path: Path) -> tuple[str, str]:
 @lru_cache(maxsize=1)
 def grimchain_display_codepoints() -> frozenset[int]:
     """Return the TardiSHA-visible GrimChain code points accepted by Azuzaley surfaces."""
-    from tardisha_grimchain.living_alphabet import DAEMONIC_TONGUE
-    return frozenset(ord(character) for glyph in (*DAEMONIC_TONGUE, "᳀", "⛎", "𑁦", "࿂", "⟠") for character in glyph)
+    from azazuley_veira.engines.sydonic import _SYDONIC_ENGINE
+    return frozenset(ord(character) for character in _SYDONIC_ENGINE.lexer.known)
 
 
 class _FcFontSet(ctypes.Structure):

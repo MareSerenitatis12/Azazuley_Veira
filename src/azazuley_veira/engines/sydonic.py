@@ -187,6 +187,25 @@ class SydonicRenderTransaction:
         return BREATH_SEPARATOR.join(word.entry.pronunciation for word in reversed(self.resolved_words))
 
     @property
+    def aksharam_body(self) -> str:
+        """Forward Aksharam text, framed by independently selected Skial/Aster signs."""
+        bodies = tuple(word.entry.aksharam for word in self.resolved_words if word.entry.aksharam)
+        if not bodies:
+            return ""
+        opening = ("✧", "✦")[secrets.randbelow(2)]
+        closing = ("✧", "✦")[secrets.randbelow(2)]
+        return BREATH_SEPARATOR.join((opening, *bodies, closing))
+
+    @property
+    def aksharam_phonetic_body(self) -> str:
+        """Forward Shape-of-Sound of the authored Aksharam glyphs, never reversed."""
+        return BREATH_SEPARATOR.join(
+            word.entry.aksharam_phonetic
+            for word in self.resolved_words
+            if word.entry.aksharam_phonetic
+        )
+
+    @property
     def definition_body(self) -> str:
         return self.definition.text
 
@@ -391,6 +410,7 @@ def render_transaction(
             aeternum_pair_reorder=adapter.reorder_pair,
             aeternum_corridor_reorder=adapter.reorder_corridor,
             parsed_frame=frame,
+            prosody_positions=witness.visual_source_positions,
         )
         resolved = _resolved_words(result, witness.visual_source_positions)
 

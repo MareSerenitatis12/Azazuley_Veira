@@ -107,6 +107,13 @@ class EnglishRealizer:
         validate_tail_trace(trace)
         out: list[EnglishWord] = []
         tokens = tuple(trace.rendering_input.tokens)
+        regia_by_anchor: dict[int, LexicalUtteranceTrace] = {}
+        regia_member_positions: set[int] = set()
+        for token in tokens:
+            for utterance in token.utterances:
+                if utterance.source_glyph == "☽☉☾":
+                    regia_by_anchor[token.source_position] = utterance
+                    regia_member_positions.update(utterance.source_positions)
 
         ostensive_by_position: dict[int, tuple[str, str, str, str]] = {}
         for state in trace.transmutation_traces:
@@ -129,6 +136,11 @@ class EnglishRealizer:
                 ostensive_by_position[position] = provenance
 
         def emit(token: RenderingToken) -> None:
+            if token.source_position in regia_member_positions:
+                regia = regia_by_anchor.get(token.source_position)
+                if regia is not None:
+                    out.append(self._realize_utterance(token, regia))
+                return
             if token.preserved_without_lookup:
                 return
             ostensive = ostensive_by_position.get(token.source_position)
@@ -164,8 +176,8 @@ class EnglishRealizer:
             text=utterance.resolved_state_body,
             kind="content",
             source_position=token.source_position,
-            source_glyph=token.glyph,
-            source_body_id=f"{utterance.source_authority}:{token.glyph}",
+            source_glyph=utterance.source_glyph or token.glyph,
+            source_body_id=f"{utterance.source_authority}:{utterance.source_glyph or token.glyph}",
             grammatical_bearing=bearing,
         )
 

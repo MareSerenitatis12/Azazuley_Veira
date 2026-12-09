@@ -9,7 +9,8 @@ import tempfile
 from pathlib import Path
 
 from tardisha_grimchain import grimchain as _grimchain
-from tardisha_grimchain.domus import LIVING_MIRROR_MEMBERS, parse_public_living_domus
+from tardisha_grimchain.domus import LIVING_MIRROR_MEMBERS
+from .sydonic import _SYDONIC_ENGINE
 from tardisha_grimchain.domus_stream import file_domus_record, living_domus_from_emission
 
 
@@ -127,4 +128,4 @@ def validate(chain: str) -> None:
     """Require the current public TardiSHA GrimChain structure."""
     if chain in LIVING_MIRROR_MEMBERS:
         return
-    parse_public_living_domus(chain)
+    _SYDONIC_ENGINE.parse_domus(chain)

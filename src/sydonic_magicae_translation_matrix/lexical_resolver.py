@@ -24,8 +24,7 @@ CADENCE_FILE = "the_4_cadences.aksh"
 CADENCE_GLYPHS = ("☽☉☾", "𑁦", "࿂", "⟠")
 SPECIAL_GLYPHS = frozenset({"᳀", "⛎"})
 
-# SeeD carries 179 ordinary lexical glyphs; each of the nine office authorities
-# carries those same 179 glyphs plus the Gaia ᳀ projection.
+# SeeD and the nine office authorities carry the authored ordinary lexical glyphs.
 # The two-body Axiomyr/Shadow authority is intentionally separate.
 LEXICAL_AUTHORITY_FILES: tuple[str, ...] = (SEED_FILE, *(filename for filename, _ in OFFICE_FILES.values()))
 LEXICON_VERSION = "nine-office-three-definition-v3"
@@ -54,6 +53,8 @@ class ApprovedLexicalEntry:
     source_authority: str
     authored_office: str
     ostensive_variants: tuple[str, str, str] = ()
+    aksharam: str = ""
+    aksharam_phonetic: str = ""
 
 @dataclass(frozen=True, slots=True)
 class LexicalResolution:
@@ -145,6 +146,7 @@ class LexicalResolver:
         return ApprovedLexicalEntry(
             item.symbol, word, pronunciation, origin_language, font, cadence, non_ostensive, ostensive,
             leysyff, grimchain, item.category, source_name, office, ostensive_variants,
+            values.get("aksharam", ""), values.get("aksharam_phonetic", ""),
         )
 
     def _load_seed_inventory(self, path: Path) -> dict[str, ApprovedLexicalEntry]:
@@ -152,13 +154,6 @@ class LexicalResolver:
         self._record_authority_version(path, body.header.get("version", ""))
         entries: dict[str, ApprovedLexicalEntry] = {}
         for item in body.glyphs:
-            if item.symbol == "᳀":
-                if field_name(item.category) != "axiomyr":
-                    raise LexicalResolverError(f"{path.name}: invalid authored Axiomyr category")
-                self._seed_axiomyr_entry = self._entry_from_aksh(
-                    item, office="seed_identity", source_name=path.name, allow_unfilled=False
-                )
-                continue
             if len(item.symbol) != 1 or item.symbol in entries:
                 raise LexicalResolverError(f"{path.name}: invalid or duplicate exact glyph key {item.symbol!r}")
             entries[item.symbol] = self._entry_from_aksh(item, office="seed_identity", source_name=path.name, allow_unfilled=False)
@@ -266,8 +261,6 @@ class LexicalResolver:
         )
 
     def resolve(self, glyph: str) -> LexicalResolution:
-        if glyph == "᳀":
-            return self._resolution(self._seed_axiomyr_entry, glyph)
         try:
             entry = self._seed_entries[glyph]
         except KeyError as exc:

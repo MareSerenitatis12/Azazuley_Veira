@@ -10,7 +10,6 @@ from .zero_and_one import ZeroAndOneMachine
 from .cadence import grimchain_azulation
 from .lexer import ExactGlyphLexer
 from .models import DomusFrame
-from tardisha_grimchain.domus import parse_public_living_domus
 from .english_renderer import EnglishRealizer, EnglishRendering, HouseVoiceRealizer
 from .lexical_resolver import ApprovedLexicalEntry, LexicalResolver
 from .implementation_reconciliation import PACKAGE_AKSH_ROOT, require_package_aksh_authority
@@ -91,7 +90,8 @@ class SydonicMagicaeEngine:
         self.english = EnglishRealizer(house_voice=house_voice)
 
     def parse_domus(self, domus_string: str) -> DomusFrame:
-        parse_public_living_domus(domus_string)
+        if not domus_string:
+            raise EngineError("Domus requires a non-empty written body")
         domus_string = grimchain_azulation(domus_string)
         return DomusFrame(source=domus_string, tokens=self.lexer.lex(domus_string))
 
@@ -111,9 +111,9 @@ class SydonicMagicaeEngine:
                 raise EngineError("GrimChain continuation changed the witnessed prefix")
             frame = self.parse_domus(chain)
             if depth <= 1:
-                speaking_position = next((token.position for token in frame.tokens if token.kind != "grammar"), 0)
+                speaking_position = next((token.position for token in frame.tokens if token.kind in {"lexical", "᳀", "⛎"}), 0)
                 return GrimChainUnfoldWitness(requested_depth, depth, depth - requested_depth, chain, speaking_position)
-            speaking_position = next((token.position for token in frame.tokens if token.kind != "grammar"), None)
+            speaking_position = next((token.position for token in frame.tokens if token.kind == "lexical"), None)
             if speaking_position is not None:
                 return GrimChainUnfoldWitness(requested_depth, depth, depth - requested_depth, chain, speaking_position)
             previous_chain = chain
@@ -128,8 +128,9 @@ class SydonicMagicaeEngine:
         local,
         output_style: str,
         include_trace: bool,
+        prosody_positions: tuple[int, ...] | None = None,
     ) -> TranslationResult:
-        trace = self.trace_builder.build(frame, zero_and_one, local)
+        trace = self.trace_builder.build(frame, zero_and_one, local, prosody_positions=prosody_positions)
         rendering = self.english.render(trace, style=output_style)
 
         entries_by_body_id: dict[str, ApprovedLexicalEntry] = {}
@@ -152,6 +153,17 @@ class SydonicMagicaeEngine:
                     f"ostensive{resolution.ostensive_variant}"
                 )
                 entries_by_body_id[body_id] = resolution.entry
+
+        for event in zero_and_one.events:
+            if event.lexical_resolution is not None:
+                resolution = event.lexical_resolution
+                entries_by_body_id[f"{resolution.source_authority}:{event.glyph}"] = resolution.entry
+        if any(
+            utterance.source_glyph == "☽☉☾"
+            for token in trace.token_traces for utterance in token.utterances
+        ):
+            regia = self.lexical_resolver.resolve_cadence("☽☉☾")
+            entries_by_body_id[f"{regia.source_authority}:☽☉☾"] = regia.entry
 
         resolved_entries: list[ApprovedLexicalEntry | None] = []
         for word in rendering.final_words:
@@ -196,6 +208,7 @@ class SydonicMagicaeEngine:
         aeternum_pair_reorder=None,
         aeternum_corridor_reorder=None,
         parsed_frame: DomusFrame | None = None,
+        prosody_positions: tuple[int, ...] | None = None,
     ) -> TranslationResult:
         """Public translation entry point with explicit Aeternum traversal adapters."""
         if target_language != "en":
@@ -234,6 +247,7 @@ class SydonicMagicaeEngine:
                 local=local,
                 output_style=output_style,
                 include_trace=include_trace,
+                prosody_positions=prosody_positions,
             )
         except Exception as exc:
             if isinstance(exc, (TypeError, EngineError)):

@@ -58,6 +58,12 @@ class SequentialDomusExecutor:
             raise LocalGrammarError(f"authored Axiomyr/Shadow special resolver is unavailable for {glyph!r}")
         return owner.resolve_special(glyph)
 
+    def _resolve_cadence(self, glyph: str) -> object:
+        owner = getattr(self.machine.resolver, "__self__", None)
+        if owner is None or not hasattr(owner, "resolve_cadence"):
+            raise LocalGrammarError(f"authored Living Cadence resolver is unavailable for {glyph!r}")
+        return owner.resolve_cadence(glyph)
+
     def execute_frame(
         self,
         frame: DomusFrame,
@@ -124,13 +130,9 @@ class SequentialDomusExecutor:
                 bodies[source_token.position] = ResolvedBody(
                     source_token.position, source_token.value, self._resolve_special(source_token.value),
                 )
-            elif source_token.value == AXIOMYR_GLYPH:
-                resolution = (
-                    self._resolve_special(source_token.value)
-                    if axiomyr_ostensive else self.machine.resolver(source_token.value)
-                )
+            elif source_token.value == AXIOMYR_GLYPH and axiomyr_ostensive:
                 bodies[source_token.position] = ResolvedBody(
-                    source_token.position, source_token.value, resolution,
+                    source_token.position, source_token.value, self._resolve_special(source_token.value),
                 )
 
         # Causal order starts as the exact real speaking-body order of the immutable
@@ -264,9 +266,14 @@ class SequentialDomusExecutor:
         # and magic, but it has no lexical speaking body and therefore utters nothing.
         # Its mirror remains present as bearing-only structure; it is not translated into
         # a second sentence and may not fabricate a lexical vessel.
-        if tokens and not bodies and all(token.value in VISIBLE_GRAMMARS for token in tokens):
+        if (tokens and not bodies
+                and not any(token.value in {AXIOMYR_GLYPH, SHADOW_LOCUS, "⟠", "࿂"} for token in tokens)
+                and all(token.kind in {"grammar", "written"} for token in tokens)):
             stack_positions = tuple(token.position for token in tokens)
             for token in scan_tokens:
+                if token.kind in {"written", AXIOMYR_GLYPH}:
+                    zero_and_one_events.append(ZeroAndOneEvent(token.position, token.value, token.kind, "written-presence", False))
+                    continue
                 action = "transmutation-gate-unuttered" if token.value == PHANTASMAGORIA_GLYPH else "grammar-lawful-unuttered"
                 zero_and_one_events.append(ZeroAndOneEvent(
                     token.position, token.value, token.kind, action, False,
@@ -649,16 +656,28 @@ class SequentialDomusExecutor:
                     register_body(token, bodies[token.position].lexical_resolution, glyph)
                 else:
                     zero_and_one_events.append(ZeroAndOneEvent(
-                        token.position, glyph, token.kind, glyph, False,
+                        token.position, glyph, token.kind, "special-resolution", True,
+                        self._resolve_special(glyph),
                     ))
                 i += 1
                 continue
 
             if glyph == AXIOMYR_GLYPH:
-                register_body(
-                    token, bodies[token.position].lexical_resolution,
-                    glyph if axiomyr_ostensive else "lexical-resolution",
-                )
+                if axiomyr_ostensive:
+                    register_body(token, bodies[token.position].lexical_resolution, glyph)
+                else:
+                    zero_and_one_events.append(ZeroAndOneEvent(
+                        token.position, glyph, token.kind, "special-resolution", True,
+                        self._resolve_special(glyph),
+                    ))
+                i += 1
+                continue
+
+            if glyph in {"⟠", "࿂"}:
+                zero_and_one_events.append(ZeroAndOneEvent(
+                    token.position, glyph, token.kind, "cadence-resolution", True,
+                    self._resolve_cadence(glyph),
+                ))
                 i += 1
                 continue
 
@@ -687,6 +706,11 @@ class SequentialDomusExecutor:
             if active_loop is not None and glyph not in VISIBLE_GRAMMARS:
                 finalize_loop(active_loop, ())
                 active_loop = None
+
+            if token.kind == "written":
+                zero_and_one_events.append(ZeroAndOneEvent(token.position, glyph, token.kind, "written-presence", False))
+                i += 1
+                continue
 
             if glyph not in VISIBLE_GRAMMARS:
                 raise LocalGrammarError(
@@ -868,7 +892,7 @@ class SequentialDomusExecutor:
                 return "orobouros_tail"
             if token.kind == "lexical":
                 return "seed_identity"
-            if token.value in {SHADOW_LOCUS, AXIOMYR_GLYPH}:
+            if token.value in {SHADOW_LOCUS, AXIOMYR_GLYPH} or token.kind == "written":
                 return None
             raise LocalGrammarError(
                 f"reflected grammar at source position {source_position} lacks its resolved original law"

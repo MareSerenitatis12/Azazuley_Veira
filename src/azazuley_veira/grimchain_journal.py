@@ -150,7 +150,7 @@ class GrimchainHistorySession:
 
     def _load_next_generation(self) -> bool:
         self._close_generation()
-        separator = RECORD_SEPARATOR.encode("utf-8")
+        separator = (RECORD_SEPARATOR + "\n").encode("utf-8")
         while self._source_index < len(self._sources):
             source = self._sources[self._source_index]
             self._source_index += 1
@@ -181,7 +181,7 @@ class GrimchainHistorySession:
         if limit <= 0:
             raise ValueError("history fetch limit must be positive")
         records: list[tuple[str, str, str]] = []
-        separator = RECORD_SEPARATOR.encode("utf-8")
+        separator = (RECORD_SEPARATOR + "\n").encode("utf-8")
         while len(records) < limit and not self._exhausted:
             if self._mapping is None and not self._load_next_generation():
                 break
@@ -218,7 +218,7 @@ def _generation_records(path: Path) -> tuple[tuple[str, str, str], ...]:
             payload = stream.read()
     if not payload:
         return ()
-    separator = RECORD_SEPARATOR.encode("utf-8")
+    separator = (RECORD_SEPARATOR + "\n").encode("utf-8")
     return tuple(
         _history_record_from_body(body, path)
         for body in payload.split(separator)

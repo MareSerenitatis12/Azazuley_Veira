@@ -241,6 +241,8 @@ class Terminal(QWidget):
         self.ffysyel_output = self._output_field()
         self.glossolalia_output = self._output_field()
         self.ailalossolg_output = self._output_field()
+        self.aksharam_output = self._output_field()
+        self.aksh_tongue_output = self._output_field()
         self.path_out_output = PathOutView()
         self.path_out_output.setObjectName("pathOutOutput")
         self.path_back_output = PathBackView()
@@ -280,6 +282,8 @@ class Terminal(QWidget):
         self.output_tabs.addTab(self.ailalaza_output, "Ailalaza")
         self.output_tabs.addTab(self.glossolalia_output, "Glossolalia")
         self.output_tabs.addTab(self.ailalossolg_output, "Ailalossolg")
+        self.output_tabs.addTab(self.aksharam_output, "✡︎♎︎✡︎♏︎")
+        self.output_tabs.addTab(self.aksh_tongue_output, "✡︎♎︎🜈⧗𑁦ᛄꙮ♌︎♍︎⏣")
         self.output_tabs.addTab(self.leysyff_ffysyel_output, "LeySyff | FfysYel")
         self.output_tabs.addTab(self.definition_output, "Definition")
         self.output_tabs.addTab(self.canon_glossary_output, "Canon Glossary")
@@ -305,6 +309,8 @@ class Terminal(QWidget):
             self.canon_glossary_output,
             self.glossolalia_output,
             self.ailalossolg_output,
+            self.aksharam_output,
+            self.aksh_tongue_output,
         ):
             field.setDefaultFontFile(prose_file)
 
@@ -469,6 +475,8 @@ class Terminal(QWidget):
             self.canon_glossary_output,
             self.glossolalia_output,
             self.ailalossolg_output,
+            self.aksharam_output,
+            self.aksh_tongue_output,
         )
 
     def set_text_colors(
@@ -645,6 +653,14 @@ class Terminal(QWidget):
         self.ailalossolg_output.setPlainText(value)
         _format_exact_prose_uncovered(self.ailalossolg_output)
 
+    def set_aksharam(self, value: str) -> None:
+        self.aksharam_output.setPlainText(value)
+        _format_exact_prose_uncovered(self.aksharam_output)
+
+    def set_aksh_tongue(self, value: str) -> None:
+        self.aksh_tongue_output.setPlainText(value)
+        _format_exact_prose_uncovered(self.aksh_tongue_output)
+
     def set_definition(self, value: str, runs: tuple[PresentationSpan, ...] = ()) -> None:
         self.definition_output.setPlainText(value)
         self._apply_presentation_spans(
@@ -683,6 +699,6 @@ class Terminal(QWidget):
         self._refresh_scripture_geometry()
 
     def show_error(self, value: str) -> None:
-        for field in (self.utterance_output, self.ailalubar_output, self.azazuley_output, self.ailalaza_output, self.glossolalia_output, self.ailalossolg_output, self.leysyff_output, self.ffysyel_output, self.definition_output, self.canon_glossary_output):
+        for field in (self.utterance_output, self.ailalubar_output, self.azazuley_output, self.ailalaza_output, self.glossolalia_output, self.ailalossolg_output, self.aksharam_output, self.aksh_tongue_output, self.leysyff_output, self.ffysyel_output, self.definition_output, self.canon_glossary_output):
             field.setPlainText(value)
             _format_exact_prose_uncovered(field)
